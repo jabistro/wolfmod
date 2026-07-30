@@ -40,6 +40,10 @@ export const NIGHT_STEPS = [
   'seer',
   'pi',
   'mentalist',
+  // The Oracle's one-time exact-role read. Grouped with the other info
+  // pickers — pure information, no effect on dawn resolution, so placement
+  // relative to the kill steps doesn't matter.
+  'oracle',
   'witch',
   'leprechaun',
   'bodyguard',
@@ -77,6 +81,8 @@ export function nightStepLabel(step: NightStep): string {
       return 'The PI is awake';
     case 'mentalist':
       return 'The mentalist is awake';
+    case 'oracle':
+      return 'The oracle is awake';
     case 'witch':
       return 'The witch is awake';
     case 'leprechaun':
@@ -143,6 +149,7 @@ export function gateFor(step: NightStep, hasNightmareWolf: boolean): GateKind {
     case 'seer':
     case 'pi':
     case 'mentalist':
+    case 'oracle':
     case 'bodyguard':
     case 'huntress':
     case 'revealer':

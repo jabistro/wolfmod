@@ -164,6 +164,17 @@ function renderEntryBody(entry: HistoryEntry): React.ReactNode {
       );
     case 'pi_skip':
       return <Text className="text-wolf-muted text-sm italic">Passed</Text>;
+    case 'oracle_check':
+      return (
+        <Text className="text-wolf-text text-sm">
+          Read {t} —{' '}
+          <Text className="font-bold" style={{ color: '#D4A017' }}>
+            {(entry.outcome ?? 'UNKNOWN').toUpperCase()}
+          </Text>
+        </Text>
+      );
+    case 'oracle_skip':
+      return <Text className="text-wolf-muted text-sm italic">Passed</Text>;
     case 'mentalist_check': {
       const second = entry.secondTargetName ?? '—';
       return (

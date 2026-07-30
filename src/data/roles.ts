@@ -34,7 +34,7 @@ export const ROLES: Role[] = [
   { name: 'Wise Old Man',            category: 'villagers', image: require('../../roles_ghibli_medium/unlocktoplay.jpg'),            thumb: require('../../roles_ghibli_thumbs/unlocktoplay.jpg') },
   { name: 'Soothsayer',              category: 'villagers', image: require('../../roles_ghibli_medium/unlocktoplay.jpg'),              thumb: require('../../roles_ghibli_thumbs/unlocktoplay.jpg') },
   { name: 'Elusive Seer',            category: 'villagers', image: require('../../roles_ghibli_medium/unlocktoplay.jpg'),            thumb: require('../../roles_ghibli_thumbs/unlocktoplay.jpg') },
-  { name: 'Oracle',                  category: 'villagers', image: require('../../roles_ghibli_medium/unlocktoplay.jpg'),                  thumb: require('../../roles_ghibli_thumbs/unlocktoplay.jpg') },
+  { name: 'Oracle',                  category: 'villagers', image: require('../../roles_ghibli_medium/oracle.jpg'),                  thumb: require('../../roles_ghibli_thumbs/oracle.jpg') },
   { name: 'Mortician',               category: 'villagers', image: require('../../roles_ghibli_medium/unlocktoplay.jpg'),               thumb: require('../../roles_ghibli_thumbs/unlocktoplay.jpg') },
   { name: 'Apprentice Exposer',      category: 'villagers', image: require('../../roles_ghibli_medium/unlocktoplay.jpg'),      thumb: require('../../roles_ghibli_thumbs/unlocktoplay.jpg') },
   { name: 'Assassin',                category: 'villagers', image: require('../../roles_ghibli_medium/unlocktoplay.jpg'),                thumb: require('../../roles_ghibli_thumbs/unlocktoplay.jpg') },

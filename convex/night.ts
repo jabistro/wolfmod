@@ -109,6 +109,7 @@ const NIGHTMARE_BLOCKABLE_STEPS = new Set<NightStep>([
   'seer',
   'pi',
   'mentalist',
+  'oracle',
   'witch',
   'leprechaun',
   'warlock',
@@ -157,6 +158,13 @@ function activePlayersForStep(
       );
     case 'mentalist':
       return dropNightmared(alive.filter(p => p.role === 'Mentalist'));
+    case 'oracle':
+      // Oracle is one-time (like the PI): once they've read a role, they're no
+      // longer an active actor. The step still dwells for cloak symmetry but
+      // auto-completes since actors=[].
+      return dropNightmared(
+        alive.filter(p => p.role === 'Oracle' && !p.roleState?.oracleUsed),
+      );
     case 'witch':
       // Once both potions are spent the Witch has nothing left to decide.
       // Filter her out so she sleeps cleanly on subsequent nights — same
@@ -236,6 +244,8 @@ function stepIsInGame(step: NightStep, selectedRoles: string[]): boolean {
       return set.has('Paranormal Investigator');
     case 'mentalist':
       return set.has('Mentalist');
+    case 'oracle':
+      return set.has('Oracle');
     case 'witch':
       return set.has('Witch');
     case 'leprechaun':
@@ -361,6 +371,12 @@ async function isStepComplete(
       const skips = await getNightActions(ctx, gameId, nightNumber, 'pi_skip');
       return checks.length + skips.length >= actors.length;
     }
+    case 'oracle': {
+      // Oracle completes by either using their read or saving it for later.
+      const checks = await getNightActions(ctx, gameId, nightNumber, 'oracle_check');
+      const skips = await getNightActions(ctx, gameId, nightNumber, 'oracle_skip');
+      return checks.length + skips.length >= actors.length;
+    }
     case 'mentalist': {
       // Mentalist may also pass when they have fewer than 2 valid targets
       // for the night (self is never valid, and last night's two targets are
@@ -480,6 +496,18 @@ function pickRandom<T>(items: readonly T[]): T | undefined {
 function seerReads(target: Player): 'wolf' | 'villager' {
   if (target.seerAppearsAsWolf) return 'wolf';
   return seerSees(target.role || '');
+}
+
+/**
+ * What the Oracle learns: the target's EXACT current role, verbatim — not the
+ * Seer's wolf/villager binary. Deliberately unmasked, so unlike the Seer this
+ * ignores `seerAppearsAsWolf` (Mama Wolf marks), Wolf Man's Seer blind spot,
+ * and the Lycan false-positive. A Drunk who hasn't sobered up yet reads as
+ * 'Drunk' (their true current role), which is correct — the sobered role
+ * hasn't been assigned yet.
+ */
+function oracleReads(target: Player): string {
+  return target.role || '';
 }
 
 function piTrioResult(
@@ -618,6 +646,20 @@ async function autoResolveStep(
           nightNumber,
           actorPlayerId: pi._id,
           actionType: 'pi_skip',
+          resolvedAt: now,
+        });
+      }
+      return;
+    }
+    case 'oracle': {
+      // Oracle is a one-time power and is never forced — auto-resolve = skip,
+      // so a player who doesn't decide in time keeps their single read.
+      for (const oracle of actors) {
+        await ctx.db.insert('nightActions', {
+          gameId,
+          nightNumber,
+          actorPlayerId: oracle._id,
+          actionType: 'oracle_skip',
           resolvedAt: now,
         });
       }
@@ -1212,6 +1254,18 @@ async function resolveMorning(
     if (!pi) continue;
     await ctx.db.patch(pc.actorPlayerId, {
       roleState: { ...(pi.roleState ?? {}), piUsed: true },
+    });
+  }
+
+  // Persist Oracle usage across nights — same one-time shape as the PI. A real
+  // oracle_check spends the power; an oracle_skip preserves it for later.
+  const oracleChecks = await getNightActions(ctx, gameId, nightNumber, 'oracle_check');
+  for (const oc of oracleChecks) {
+    if (!oc.actorPlayerId) continue;
+    const oracle = await ctx.db.get(oc.actorPlayerId);
+    if (!oracle) continue;
+    await ctx.db.patch(oc.actorPlayerId, {
+      roleState: { ...(oracle.roleState ?? {}), oracleUsed: true },
     });
   }
 
@@ -3731,6 +3785,115 @@ export const submitPISkip = mutation({
   },
 });
 
+// ───── Oracle ─────────────────────────────────────────────────────────────────
+//
+// One-time night power: pick any player and learn their EXACT current role
+// (not the Seer's wolf/villager binary). Pass on this night to save the power
+// for later. After using `oracle_check`, `oracleUsed` flips true at morning
+// resolution and the Oracle is no longer an active actor on subsequent nights
+// (their step still dwells for cloaking). Mirrors the PI's one-time shape.
+
+export const submitOracleCheck = mutation({
+  args: {
+    gameId: v.id('games'),
+    callerDeviceClientId: v.string(),
+    targetPlayerId: v.id('players'),
+  },
+  handler: async (ctx, args) => {
+    const game = await ctx.db.get(args.gameId);
+    if (!game) throw new Error('Game not found.');
+    if (game.phase !== 'night' || !isStepActive(game, 'oracle')) {
+      throw new Error('The Oracle is not currently awake.');
+    }
+
+    const me = await findCaller(ctx, args.gameId, args.callerDeviceClientId);
+    if (!me?.alive || me.role !== 'Oracle') {
+      throw new Error('Only the Oracle can read a role.');
+    }
+    if (isNightmared(me, game.nightNumber)) {
+      throw new Error('You were put to sleep tonight — you cannot act.');
+    }
+    if (me.roleState?.oracleUsed) {
+      throw new Error('You have already used your vision.');
+    }
+    if (
+      await findMyAction(ctx, args.gameId, game.nightNumber, me._id, 'oracle_check')
+    ) {
+      throw new Error('Vision already used tonight.');
+    }
+    if (
+      await findMyAction(ctx, args.gameId, game.nightNumber, me._id, 'oracle_skip')
+    ) {
+      throw new Error('You have already passed tonight.');
+    }
+
+    const target = await ctx.db.get(args.targetPlayerId);
+    if (!target || target.gameId !== args.gameId) {
+      throw new Error('Invalid target.');
+    }
+    if (target._id === me._id) throw new Error('Cannot read yourself.');
+    if (!target.alive) throw new Error('Target is eliminated.');
+
+    const role = oracleReads(target);
+
+    await ctx.db.insert('nightActions', {
+      gameId: args.gameId,
+      nightNumber: game.nightNumber,
+      actorPlayerId: me._id,
+      actionType: 'oracle_check',
+      targetPlayerId: args.targetPlayerId,
+      result: { role },
+      resolvedAt: Date.now(),
+    });
+
+    // Don't auto-advance — same as Seer/PI, the Oracle needs to read the
+    // result before the screen moves on. The result overlay auto-dismisses on
+    // this dwell (no OK button), so give the full info-read window.
+    await ensureReadingWindow(ctx, args.gameId, 'oracle', INFO_READING_WINDOW_MS);
+    return { role };
+  },
+});
+
+export const submitOracleSkip = mutation({
+  args: {
+    gameId: v.id('games'),
+    callerDeviceClientId: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const game = await ctx.db.get(args.gameId);
+    if (!game) throw new Error('Game not found.');
+    if (game.phase !== 'night' || !isStepActive(game, 'oracle')) {
+      throw new Error('The Oracle is not currently awake.');
+    }
+
+    const me = await findCaller(ctx, args.gameId, args.callerDeviceClientId);
+    if (!me?.alive || me.role !== 'Oracle') {
+      throw new Error('Only the Oracle can pass tonight.');
+    }
+    if (isNightmared(me, game.nightNumber)) {
+      throw new Error('You were put to sleep tonight — you cannot act.');
+    }
+    if (
+      await findMyAction(ctx, args.gameId, game.nightNumber, me._id, 'oracle_check') ||
+      await findMyAction(ctx, args.gameId, game.nightNumber, me._id, 'oracle_skip')
+    ) {
+      return; // already decided
+    }
+
+    await ctx.db.insert('nightActions', {
+      gameId: args.gameId,
+      nightNumber: game.nightNumber,
+      actorPlayerId: me._id,
+      actionType: 'oracle_skip',
+      resolvedAt: Date.now(),
+    });
+
+    // oracle_skip completes the Oracle's step contribution → ensure ghosts have
+    // a moment to read "Oracle passed" before the step transitions.
+    await ensureReadingWindow(ctx, args.gameId, 'oracle');
+  },
+});
+
 // ───── Mentalist ────────────────────────────────────────────────────────────
 //
 // Each night, picks two players. Server compares teamForRole(first) to
@@ -5099,6 +5262,7 @@ const STEP_ACTION_TYPES: Record<NightStep, readonly string[]> = {
   seer: ['seer_check'],
   pi: ['pi_check', 'pi_skip'],
   mentalist: ['mentalist_check'],
+  oracle: ['oracle_check', 'oracle_skip'],
   witch: ['witch_save', 'witch_poison', 'witch_done'],
   leprechaun: ['leprechaun_redirect'],
   warlock: ['warlock_redirect', 'warlock_skip'],
@@ -5429,6 +5593,7 @@ const STEP_ROLE_LABEL: Record<NightStep, string> = {
   seer: 'Seer',
   pi: 'P.I.',
   mentalist: 'Mentalist',
+  oracle: 'Oracle',
   witch: 'Witch',
   leprechaun: 'Leprechaun',
   warlock: 'Warlock',
@@ -5452,6 +5617,7 @@ const STEP_TO_ROLE: Partial<Record<NightStep, string>> = {
   seer: 'Seer',
   pi: 'Paranormal Investigator',
   mentalist: 'Mentalist',
+  oracle: 'Oracle',
   witch: 'Witch',
   leprechaun: 'Leprechaun',
   warlock: 'Warlock',
@@ -5575,6 +5741,26 @@ function buildActorCardForStep(
       if (eliminated) return eliminatedEntry();
       if (nightmared) return nightmaredEntry();
       if (actor.roleState?.piUsed) return spentEntry('Power has been used.');
+      return null;
+    }
+    case 'oracle': {
+      const check = findRow('oracle_check');
+      if (check?.targetPlayerId) {
+        const tId = check.targetPlayerId as Id<'players'>;
+        const t = nameOf(tId);
+        const revealed = (check.result?.role as string | undefined) || roleOf(tId);
+        return entry(
+          revealed ? `Read ${t} — ${revealed.toUpperCase()}` : `Read ${t}`,
+          LOG_COLOR_ACTION,
+          'action',
+          check._id as unknown as string,
+        );
+      }
+      const skip = findRow('oracle_skip');
+      if (skip) return passEntry(skip);
+      if (eliminated) return eliminatedEntry();
+      if (nightmared) return nightmaredEntry();
+      if (actor.roleState?.oracleUsed) return spentEntry('Power has been used.');
       return null;
     }
     case 'mentalist': {
@@ -6322,6 +6508,52 @@ export const nightView = query({
       };
     }
 
+    // Oracle-only state. Same one-time shape as the PI, but history carries the
+    // exact role read (not a wolf/village binary). oracleUsed flips at morning
+    // resolution; once true, this player has nothing left to do at night.
+    let oracleState: {
+      oracleUsed: boolean;
+      hasActedThisNight: boolean;
+      history: Array<{
+        nightNumber: number;
+        targetName: string;
+        role: string;
+      }>;
+    } | null = null;
+    const oracleActor = actorForRole('Oracle', 'oracle');
+    if (oracleActor) {
+      const playerById = new Map(players.map(p => [p._id, p]));
+      const allActions = await ctx.db
+        .query('nightActions')
+        .withIndex('by_game_night', q => q.eq('gameId', args.gameId))
+        .collect();
+      const myCheckHistory = allActions
+        .filter(
+          a =>
+            a.actorPlayerId === oracleActor._id &&
+            a.actionType === 'oracle_check',
+        )
+        .sort((a, b) => a.nightNumber - b.nightNumber)
+        .map(a => ({
+          nightNumber: a.nightNumber,
+          targetName: a.targetPlayerId
+            ? playerById.get(a.targetPlayerId)?.name ?? 'unknown'
+            : 'unknown',
+          role: (a.result?.role as string) ?? 'unknown',
+        }));
+      const hasActedThisNight = allActions.some(
+        a =>
+          a.actorPlayerId === oracleActor._id &&
+          a.nightNumber === game.nightNumber &&
+          (a.actionType === 'oracle_check' || a.actionType === 'oracle_skip'),
+      );
+      oracleState = {
+        oracleUsed: !!oracleActor.roleState?.oracleUsed,
+        hasActedThisNight,
+        history: myCheckHistory,
+      };
+    }
+
     // Mentalist-only state. History of prior comparisons with both target
     // names; hasActedThisNight gates the locked waiting view. `lockedTargets`
     // is last night's pair (off-limits this night). `noValidTargets` is true
@@ -6751,6 +6983,7 @@ export const nightView = query({
           (s === 'seer' && me.role === 'Seer') ||
           (s === 'pi' && me.role === 'Paranormal Investigator') ||
           (s === 'mentalist' && me.role === 'Mentalist') ||
+          (s === 'oracle' && me.role === 'Oracle') ||
           (s === 'witch' && me.role === 'Witch') ||
           (s === 'leprechaun' && me.role === 'Leprechaun') ||
           (s === 'warlock' && me.role === 'Warlock') ||
@@ -7114,6 +7347,10 @@ export const nightView = query({
         // Mentalist cannot read themselves and cannot pick anyone they
         // compared last night (house rule: no back-to-back targets).
         pool = mentalistValidPool(v, alive);
+      } else if (step === 'oracle') {
+        // Oracle reads any other living player's exact role — no self (reading
+        // your own role is pointless).
+        pool = alive.filter(p => p._id !== v._id);
       } else if (step === 'witch') {
         // Poison targets — alive, non-self.
         pool = alive.filter(p => p._id !== v._id);
@@ -7236,6 +7473,7 @@ export const nightView = query({
       drunkReveal,
       seerHistory,
       piState,
+      oracleState,
       mentalistState,
       witchState,
       leprechaunState,

@@ -166,6 +166,7 @@ export default function NightScreen() {
     drunkReveal,
     seerHistory,
     piState,
+    oracleState,
     mentalistState,
     witchState,
     leprechaunState,
@@ -264,6 +265,20 @@ export default function NightScreen() {
           meId={me._id}
           meSeatPosition={me.seatPosition}
           piState={piState}
+          isGhost={isGhost}
+        />
+      )}
+
+      {myActivePickerStep === 'oracle' && oracleState && (
+        <OraclePicker
+          gameId={game._id}
+          deviceClientId={deviceClientId}
+          alivePlayers={view.alivePlayers}
+          targetables={targetables}
+          totalSeats={game.playerCount}
+          meId={me._id}
+          meSeatPosition={me.seatPosition}
+          oracleState={oracleState}
           isGhost={isGhost}
         />
       )}
@@ -1964,6 +1979,248 @@ function PIPicker({
               style={{ color: pendingResult.team === 'wolf' ? '#E0574B' : '#5BA0E5' }}
             >
               {pendingResult.team === 'wolf' ? 'WOLF' : 'VILLAGE'}
+            </Text>
+            <Text className="text-wolf-muted text-sm text-center mt-7">
+              Take a moment to remember this…
+            </Text>
+          </View>
+        </Animated.View>
+      )}
+    </View>
+  );
+}
+
+// ───── Oracle picker ────────────────────────────────────────────────────────
+//
+// One-time exact-role read. Mirrors the PI's structure (pick + SAVE FOR LATER
+// skip, auto-dismissing reveal) but the result overlay shows the target's full
+// role instead of a wolf/village binary.
+
+function OraclePicker({
+  gameId,
+  deviceClientId,
+  alivePlayers,
+  targetables,
+  totalSeats,
+  meId,
+  meSeatPosition,
+  oracleState,
+  isGhost,
+}: {
+  gameId: Id<'games'>;
+  deviceClientId: string;
+  alivePlayers: SeatingPlayer[];
+  targetables: Targetable[];
+  totalSeats: number;
+  meId: Id<'players'>;
+  meSeatPosition?: number;
+  oracleState: {
+    oracleUsed: boolean;
+    hasActedThisNight: boolean;
+    history: Array<{
+      nightNumber: number;
+      targetName: string;
+      role: string;
+    }>;
+  };
+  isGhost?: boolean;
+}) {
+  const submitCheck = useMutation(api.night.submitOracleCheck);
+  const submitSkip = useMutation(api.night.submitOracleSkip);
+
+  const [submitting, setSubmitting] = useState(false);
+  const [pendingTarget, setPendingTarget] = useState<{
+    id: Id<'players'>;
+    name: string;
+  } | null>(null);
+  const [pendingResult, setPendingResult] = useState<{
+    name: string;
+    role: string;
+  } | null>(null);
+  const fadeAnim = useState(new Animated.Value(0))[0];
+
+  useEffect(() => {
+    if (pendingResult) {
+      fadeAnim.setValue(0);
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 280,
+        easing: Easing.out(Easing.ease),
+        useNativeDriver: true,
+      }).start();
+    }
+  }, [pendingResult, fadeAnim]);
+
+  function handlePickTarget(targetId: Id<'players'>, name: string) {
+    if (submitting || pendingTarget || pendingResult) return;
+    setPendingTarget({ id: targetId, name });
+  }
+
+  async function handleConfirm() {
+    if (!pendingTarget || submitting) return;
+    setSubmitting(true);
+    try {
+      const result = await submitCheck({
+        gameId,
+        callerDeviceClientId: deviceClientId,
+        targetPlayerId: pendingTarget.id,
+      });
+      setPendingResult({ name: pendingTarget.name, role: result.role });
+      setPendingTarget(null);
+    } catch (e) {
+      showAlert('Could not read', e instanceof Error ? e.message : String(e));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function handleCancel() {
+    if (submitting) return;
+    setPendingTarget(null);
+  }
+
+  async function handleSkip() {
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      await submitSkip({ gameId, callerDeviceClientId: deviceClientId });
+    } catch (e) {
+      showAlert('Error', e instanceof Error ? e.message : String(e));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  if (oracleState.hasActedThisNight && !pendingResult) {
+    return (
+      <View className="flex-1 px-6 pt-2 pb-8">
+        <View className="flex-1 items-center justify-center">
+          <ActivityIndicator color="#D4A017" />
+          <Text className="text-wolf-text text-sm text-center mt-6 px-4">
+            {oracleState.history.length > 0 &&
+            oracleState.history[oracleState.history.length - 1]?.nightNumber !==
+              undefined
+              ? isGhost
+                ? "The Oracle's vision is in. Waiting for the night to settle…"
+                : 'Your vision is in. Waiting for the night to settle…'
+              : 'Saved for later. Waiting for the night to settle…'}
+          </Text>
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View className="flex-1">
+      <NightPickerLayout
+        ring={circleSize => (
+          <SeatingCircle
+            size={circleSize}
+            phase="night"
+            totalSeats={totalSeats}
+            players={alivePlayers}
+            meId={meId}
+            viewerSeatIndex={meSeatPosition}
+            selectableIds={
+              new Set(targetables.map(t => t._id as unknown as string))
+            }
+            onPress={
+              submitting || pendingTarget || pendingResult
+                ? undefined
+                : p => handlePickTarget(p._id, p.name)
+            }
+          />
+        )}
+        footer={
+          !isGhost ? (
+            <TouchableOpacity
+              onPress={handleSkip}
+              disabled={submitting || !!pendingTarget || !!pendingResult}
+              style={{
+                opacity: submitting || pendingTarget || pendingResult ? 0.4 : 1,
+              }}
+              className="bg-wolf-card rounded-xl py-4 items-center"
+            >
+              <Text className="text-wolf-text text-base font-bold tracking-widest">
+                SAVE FOR LATER
+              </Text>
+            </TouchableOpacity>
+          ) : undefined
+        }
+      >
+        <Text className="text-wolf-text text-base text-center mt-2 mb-2">
+          {isGhost
+            ? 'The Oracle is peering into a player to learn their exact role.'
+            : 'One-time vision. Pick a player to learn their exact role.'}
+        </Text>
+
+      </NightPickerLayout>
+
+      {/* Confirmation overlay */}
+      {pendingTarget && !pendingResult && (
+        <ConfirmOverlay
+          onCancel={handleCancel}
+          onConfirm={handleConfirm}
+          submitting={submitting}
+        >
+          <Text className="text-wolf-muted text-xs font-bold tracking-widest mb-3">
+            READ ROLE
+          </Text>
+          <Text className="text-wolf-text text-3xl font-extrabold text-center mb-2">
+            {pendingTarget.name.toUpperCase()}
+          </Text>
+          <Text className="text-wolf-muted text-sm text-center">
+            Your only vision. Are you sure?
+          </Text>
+        </ConfirmOverlay>
+      )}
+
+      {/* Result overlay — neutral card, auto-dismisses on the reading-window
+          dwell (no OK button). */}
+      {pendingResult && (
+        <Animated.View
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            top: 0,
+            bottom: 0,
+            backgroundColor: 'transparent',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 24,
+            opacity: fadeAnim,
+          }}
+        >
+          <View
+            className="bg-wolf-surface rounded-3xl"
+            style={{
+              alignItems: 'center',
+              alignSelf: 'center',
+              maxWidth: 460,
+              width: '100%',
+              paddingTop: 40,
+              paddingBottom: 34,
+              paddingHorizontal: 32,
+              borderWidth: 1,
+              borderColor: '#2C2C3A',
+            }}
+          >
+            <Text className="text-wolf-text text-3xl font-extrabold text-center">
+              {pendingResult.name.toUpperCase()}
+            </Text>
+            <Text className="text-wolf-muted text-xl text-center my-2">
+              IS THE
+            </Text>
+            <View
+              className="bg-wolf-card"
+              style={{ height: 1, width: '75%', marginVertical: 26 }}
+            />
+            <Text
+              className="text-4xl font-extrabold tracking-widest text-center"
+              style={{ color: '#D4A017' }}
+            >
+              {pendingResult.role.toUpperCase()}
             </Text>
             <Text className="text-wolf-muted text-sm text-center mt-7">
               Take a moment to remember this…

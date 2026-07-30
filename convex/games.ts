@@ -31,6 +31,7 @@ const MAX_PLAYERS = 40;
 const NIGHTMARE_BLOCKABLE_ROLES = new Set<string>([
   'Seer',
   'Paranormal Investigator',
+  'Oracle',
   'Mentalist',
   'Witch',
   'Leprechaun',
@@ -1926,6 +1927,15 @@ export const endGameView = query({
         baseEntry.victimNames = victimIds
           .map(id => nameFor(id))
           .filter((n): n is string => !!n);
+      }
+
+      // Oracle's one-time read — carry the EXACT role the Oracle saw. It's
+      // read off the action row's stored result (stamped at read time), so it
+      // reflects what the Oracle saw THAT night even if the target later
+      // converted (Cursed/Alpha/etc.). `outcome` ferries the role string to
+      // the client renderer, the same channel the Doppelganger row uses.
+      if (a.actionType === 'oracle_check') {
+        baseEntry.outcome = (a.result?.role as string | undefined) ?? null;
       }
 
       if (a.actorPlayerId) pushEntry(a.actorPlayerId, baseEntry);
