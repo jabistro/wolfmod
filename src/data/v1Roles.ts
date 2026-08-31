@@ -9,6 +9,10 @@ export const V1_ROLES = [
   // Village
   'Villager',
   'Seer',
+  // Dormant understudy — a plain villager until no Seer is left in play, then
+  // role-patched to 'Seer' at the next night entry. The village mirror of the
+  // Spawn; see `promoteApprenticeSeerIfSeerGone` in convex/night.ts.
+  'Apprentice Seer',
   'Witch',
   'Bodyguard',
   'Hunter',
@@ -89,6 +93,9 @@ export const SINGLETON_ROLES = [
   // A single dormant backup is the whole point — two Spawns would both rise
   // the moment the pack falls, quietly doubling the endgame wolf count.
   'Spawn',
+  // Same reasoning on the village side: two Apprentices would both inherit
+  // the moment the Seer falls, handing the village two Seers at once.
+  'Apprentice Seer',
 ] as const;
 export function isSingletonRole(name: string): boolean {
   return (SINGLETON_ROLES as readonly string[]).includes(name);
@@ -132,6 +139,9 @@ export type Team = typeof TEAM_VILLAGE | typeof TEAM_WOLF | typeof TEAM_SOLO;
 const VILLAGE_ROLES = new Set<string>([
   'Villager',
   'Seer',
+  // Village both before and after promotion — the flip only swaps which
+  // powers they hold, never which side they win with.
+  'Apprentice Seer',
   'Witch',
   'Bodyguard',
   'Hunter',

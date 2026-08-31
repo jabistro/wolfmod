@@ -2049,6 +2049,35 @@ async function clearSpawnReveals(
   }
 }
 
+/**
+ * Strips `pendingApprenticeSeerReveal` from any player carrying it. Called from
+ * `advanceFromCurrentStep` when leaving the seer step — by then the "the sight
+ * passes to you" overlay has had its reading window (the step's dwell is
+ * extended by `REVEAL_WINDOW_MS` on a promotion night, see `enterStep`) and the
+ * new Seer has taken their first look, so later nights shouldn't replay it.
+ * Mirrors `clearSpawnReveals`.
+ */
+async function clearApprenticeSeerReveals(
+  ctx: MutationCtx,
+  gameId: Id<'games'>,
+): Promise<void> {
+  const game = await ctx.db.get(gameId);
+  const players = await ctx.db
+    .query('players')
+    .withIndex('by_game', q => q.eq('gameId', gameId))
+    .collect();
+  for (const p of players) {
+    if (!p.roleState?.pendingApprenticeSeerReveal) continue;
+    // Nightmared on their promotion night: the overlay was suppressed (see
+    // `apprenticeSeerReveal` in nightView), so keep the flag and let it fire on
+    // the next night they're actually awake to use it.
+    if (game && isNightmared(p, game.nightNumber)) continue;
+    const { pendingApprenticeSeerReveal, ...rest } = p.roleState;
+    void pendingApprenticeSeerReveal;
+    await ctx.db.patch(p._id, { roleState: rest });
+  }
+}
+
 // ───── Doppelganger conversion ─────────────────────────────────────────────
 //
 // Doppelganger picks a target on the first night. When that target dies
@@ -2726,6 +2755,105 @@ export async function applyDrunkSoberUp(
   return false;
 }
 
+/**
+ * Apprentice Seer promotion. The Apprentice is a plain villager who inherits
+ * the Seer's power the moment no Seer is left in play — the village mirror of
+ * the Spawn's dormant-backup shape, and a role-patch for the same reason
+ * (`activePlayersForStep`, `submitSeerCheck`'s guard and the whole info stack
+ * key off `player.role`, so patching it makes them a Seer everywhere at once).
+ *
+ * Runs at EVERY night entry, BEFORE any step activates, and AFTER the Drunk
+ * sober-up so a Drunk who sobers into the Seer on N3 blocks the promotion that
+ * same night. Both house-rule timings fall out of that one placement:
+ *   - Seer lynched on day N (or lost to a lynch cascade / Hunter shot) → the
+ *     Apprentice inherits at the start of night N and reads that night.
+ *   - Seer killed during night N → the death resolves at dawn, so the
+ *     Apprentice inherits at the start of night N+1 and only finds out then,
+ *     when it's their turn to look.
+ *
+ * The trigger is "no Seer is left", not "the Seer died": an Alpha Wolf that
+ * converts the Seer into a wolf ends their sight just as surely, and the sight
+ * passes on. Guards, in order:
+ *   - a living Seer blocks it — original, sobered Drunk, or a Doppelganger who
+ *     inherited 'Seer' at their target's death. The Apprentice is next in line,
+ *     not first, and waits for that Seer to go too.
+ *   - a living Drunk holding 'Seer' as their set-aside role blocks it: the Seer
+ *     hasn't arrived yet. Without this the Apprentice would promote on night 1
+ *     of any build where the Drunk drew the Seer. If that Drunk dies or is
+ *     converted before N3 the promised Seer never arrives, the guard lifts, and
+ *     the Apprentice inherits at once.
+ *   - a Seer must have existed or been promised at some point, so an Apprentice
+ *     can never promote in a build that never had one.
+ *
+ * No new night step is needed: `stepIsInGame('seer')` keys off `selectedRoles`,
+ * so the seer step keeps dwelling (actor-less) after the Seer dies and the
+ * patched Apprentice simply becomes its actor. `originalRole` is untouched for
+ * the end-game arc; the `apprentice_promotion` row drives the end-game
+ * CONVERSION line and the ghost-log card. `pendingApprenticeSeerReveal` shows
+ * the private "the sight passes to you" overlay at that night's seer step and
+ * is cleared when the step advances (see `clearApprenticeSeerReveals`).
+ */
+export async function promoteApprenticeSeerIfSeerGone(
+  ctx: MutationCtx,
+  gameId: Id<'games'>,
+): Promise<void> {
+  const players = await ctx.db
+    .query('players')
+    .withIndex('by_game', q => q.eq('gameId', gameId))
+    .collect();
+  // Normally at most one (singleton), but a Doppelganger can inherit the role
+  // and make a second, so promote every alive holder.
+  const apprentices = players.filter(
+    p => p.alive && p.role === 'Apprentice Seer',
+  );
+  if (apprentices.length === 0) return;
+  if (players.some(p => p.alive && p.role === 'Seer')) return;
+  if (
+    players.some(
+      p => p.alive && p.role === 'Drunk' && p.drunkDelayedRole === 'Seer',
+    )
+  ) {
+    return;
+  }
+  // Covers a dead holder (`role`), one converted away by an Alpha
+  // (`originalRole`), and a Drunk who was carrying the Seer and died or was
+  // converted before sobering (`drunkDelayedRole`, which survives the N3
+  // patch). A build that never dealt or promised a Seer matches none of them.
+  const seerEverInPlay = players.some(
+    p =>
+      p.role === 'Seer' ||
+      p.originalRole === 'Seer' ||
+      p.drunkDelayedRole === 'Seer',
+  );
+  if (!seerEverInPlay) return;
+
+  const game = await ctx.db.get(gameId);
+  // Every night-entry point patches `nightNumber + 1` before calling this, so
+  // the current value is already the night the new Seer acts — stamp the row
+  // there. (The Spawn's flip lands at a win check BEFORE that increment, which
+  // is why `awakenSpawnIfPackFallen` has to add one and this doesn't.)
+  const nightNumber = game?.nightNumber ?? 0;
+  const now = Date.now();
+  for (const a of apprentices) {
+    await ctx.db.insert('nightActions', {
+      gameId,
+      nightNumber,
+      actorPlayerId: a._id,
+      actionType: 'apprentice_promotion',
+      targetPlayerId: a._id,
+      result: { fromRole: 'Apprentice Seer', toRole: 'Seer' },
+      resolvedAt: now,
+    });
+    await ctx.db.patch(a._id, {
+      role: 'Seer',
+      roleState: {
+        ...(a.roleState ?? {}),
+        pendingApprenticeSeerReveal: true,
+      },
+    });
+  }
+}
+
 export async function beginNightWaves(
   ctx: MutationCtx,
   gameId: Id<'games'>,
@@ -2758,6 +2886,9 @@ export async function beginNightWaves(
   // Drunk sober-up (start of N3). Runs before steps activate so a sobered
   // night-actor / new wolf joins tonight. Bail if the parity shift ends it.
   if (await applyDrunkSoberUp(ctx, gameId)) return;
+  // Apprentice Seer inherits if no Seer is left. After the sober-up so a Drunk
+  // who sobers into the Seer tonight keeps the Apprentice dormant.
+  await promoteApprenticeSeerIfSeerGone(ctx, gameId);
   await ctx.scheduler.runAfter(floorMs, internal.night.nightFloorTick, {
     gameId,
   });
@@ -2834,6 +2965,22 @@ export async function enterStep(
     game.alphaConvertActiveNight !== game.nightNumber
   ) {
     dwellMs = 0;
+  }
+  // On the night an Apprentice Seer inherits, their phone shows the promotion
+  // overlay for REVEAL_WINDOW_MS before the picker is usable. The base dwell is
+  // only 6–12s and auto-resolve picks a RANDOM target at the deadline, so hand
+  // the step that window back — otherwise a promoted Apprentice could be left
+  // a second or two to choose.
+  if (step === 'seer') {
+    const promoted = await ctx.db
+      .query('players')
+      .withIndex('by_game', q => q.eq('gameId', gameId))
+      .collect();
+    if (
+      promoted.some(p => p.alive && p.roleState?.pendingApprenticeSeerReveal)
+    ) {
+      dwellMs += REVEAL_WINDOW_MS;
+    }
   }
   const endsAt = Date.now() + dwellMs;
   const active = getActiveStepEntries(game);
@@ -3028,6 +3175,9 @@ async function completeStep(
   // Step-scoped cleanup before transitioning out (preserves today's behavior).
   if (step === 'doppelganger_dawn' || step === 'doppelganger_dusk') {
     await clearDoppelgangerRevealsForStep(ctx, gameId, step);
+  }
+  if (step === 'seer') {
+    await clearApprenticeSeerReveals(ctx, gameId);
   }
   if (step === 'wolves') {
     await clearSasquatchReveals(ctx, gameId);
@@ -6209,6 +6359,27 @@ async function buildNightLog(
     });
   if (drunkCards.length > 0) log.unshift(...drunkCards);
 
+  // Apprentice Seer promotion: like the Drunk sober-up this isn't a wake-order
+  // step — it fires at night entry before any picker — so its card goes at the
+  // top of the log. Ghosts get full info: who inherited the sight, and their
+  // own seer_check card follows in wake order at the seer step below.
+  const apprenticeCards: NightLogEntry[] = allActions
+    .filter(a => a.actionType === 'apprentice_promotion')
+    .map(action => {
+      const actor = action.actorPlayerId
+        ? playerById.get(action.actorPlayerId)
+        : undefined;
+      return {
+        id: action._id as unknown as string,
+        roleLabel: 'Apprentice Seer',
+        actorName: actor?.name ?? '',
+        statusLabel: 'Inherits the sight — now the Seer',
+        statusColor: LOG_COLOR_ACTION,
+        kind: 'action' as const,
+      };
+    });
+  if (apprenticeCards.length > 0) log.unshift(...apprenticeCards);
+
   return log;
 }
 
@@ -6359,6 +6530,20 @@ export const nightView = query({
       me.alive &&
       me.role === 'Werewolf' &&
       !!me.roleState?.pendingSpawnReveal;
+    // Set on the caller's view when they're a freshly-promoted Apprentice Seer
+    // (patched to 'Seer' at night entry because no Seer was left) — the seer
+    // step overlay reads this to show "THE SIGHT PASSES TO YOU" once, right
+    // before their first look. Cleared server-side when the seer step advances.
+    // Held back on a night the Nightmare Wolf silenced them: "you are the Seer,
+    // choose someone" on top of the you-were-put-to-sleep view would contradict
+    // itself. `clearApprenticeSeerReveals` leaves the flag set in that case, so
+    // the reveal simply lands on the next night they can actually look.
+    const apprenticeSeerReveal =
+      activeStepSet.has('seer') &&
+      me.alive &&
+      me.role === 'Seer' &&
+      !isNightmared(me, game.nightNumber) &&
+      !!me.roleState?.pendingApprenticeSeerReveal;
     // Set on the caller's view when they sobered up from the Drunk this night
     // (start of N3). Not tied to a step — shown as a one-time overlay. When the
     // hidden role is a wolf, carries the living pack so the overlay can name
@@ -7470,6 +7655,7 @@ export const nightView = query({
       wolfState,
       sasquatchReveal,
       spawnReveal,
+      apprenticeSeerReveal,
       drunkReveal,
       seerHistory,
       piState,

@@ -41,6 +41,10 @@ const V1_OVERRIDES: Record<string, Partial<Record<Theme, Art>>> = {
     chibi: { image: require('../../roles_chibi_medium/oracle.jpg'), thumb: require('../../roles_chibi_thumbs/oracle.jpg') },
     '16bit': { image: require('../../roles_16bit_medium/oracle.jpg'), thumb: require('../../roles_16bit_thumbs/oracle.jpg') },
   },
+  'Apprentice Seer': {
+    chibi: { image: require('../../roles_chibi_medium/apprentice_seer.jpg'), thumb: require('../../roles_chibi_thumbs/apprentice_seer.jpg') },
+    '16bit': { image: require('../../roles_16bit_medium/apprentice_seer.jpg'), thumb: require('../../roles_16bit_thumbs/apprentice_seer.jpg') },
+  },
   Witch: {
     chibi: { image: require('../../roles_chibi_medium/witch.jpg'), thumb: require('../../roles_chibi_thumbs/witch.jpg') },
     '16bit': { image: require('../../roles_16bit_medium/witch.jpg'), thumb: require('../../roles_16bit_thumbs/witch.jpg') },

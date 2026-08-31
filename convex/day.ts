@@ -24,6 +24,7 @@ import {
 } from './helpers';
 import {
   applyDrunkSoberUp,
+  promoteApprenticeSeerIfSeerGone,
   enterStep,
   fireDoppelgangerConversionsForDeaths,
   prepareAlphaConvertNight,
@@ -1428,6 +1429,9 @@ export const continueGameAfterVote = mutation({
       await prepareAlphaConvertNight(ctx, args.gameId);
       // Drunk sober-up (start of N3) — bypasses beginNightWaves like the above.
       if (await applyDrunkSoberUp(ctx, args.gameId)) return;
+      // Apprentice Seer inherits if no Seer is left — same bypass, and after
+      // the sober-up so a Drunk who sobers into the Seer blocks it.
+      await promoteApprenticeSeerIfSeerGone(ctx, args.gameId);
       await enterStep(ctx, args.gameId, NIGHT_STEPS[0]);
       return;
     }
@@ -1665,6 +1669,9 @@ export const enterNightFromDayClock = internalMutation({
     await prepareAlphaConvertNight(ctx, args.gameId);
     // Drunk sober-up (start of N3) — bypasses beginNightWaves like the above.
     if (await applyDrunkSoberUp(ctx, args.gameId)) return;
+    // Apprentice Seer inherits if no Seer is left — same bypass, and after
+    // the sober-up so a Drunk who sobers into the Seer blocks it.
+    await promoteApprenticeSeerIfSeerGone(ctx, args.gameId);
     await enterStep(ctx, args.gameId, NIGHT_STEPS[0]);
   },
 });
@@ -1708,6 +1715,9 @@ export const enterNightFromDay = internalMutation({
     await prepareAlphaConvertNight(ctx, args.gameId);
     // Drunk sober-up (start of N3) — bypasses beginNightWaves like the above.
     if (await applyDrunkSoberUp(ctx, args.gameId)) return;
+    // Apprentice Seer inherits if no Seer is left — same bypass, and after
+    // the sober-up so a Drunk who sobers into the Seer blocks it.
+    await promoteApprenticeSeerIfSeerGone(ctx, args.gameId);
     await enterStep(ctx, args.gameId, NIGHT_STEPS[0]);
   },
 });

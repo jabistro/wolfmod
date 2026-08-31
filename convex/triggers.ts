@@ -22,6 +22,7 @@ import {
 } from './helpers';
 import {
   applyDrunkSoberUp,
+  promoteApprenticeSeerIfSeerGone,
   enterStep,
   fireDoppelgangerConversionsForDeaths,
   prepareAlphaConvertNight,
@@ -484,6 +485,9 @@ async function finalizeTriggerPhase(
   await prepareAlphaConvertNight(ctx, gameId);
   // Drunk sober-up (start of N3) — bypasses beginNightWaves like the above.
   if (await applyDrunkSoberUp(ctx, gameId)) return;
+  // Apprentice Seer inherits if no Seer is left — same bypass, and after the
+  // sober-up so a Drunk who sobers into the Seer blocks it.
+  await promoteApprenticeSeerIfSeerGone(ctx, gameId);
   await enterStep(ctx, gameId, NIGHT_STEPS[0]);
 }
 

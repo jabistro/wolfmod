@@ -1,0 +1,7 @@
+# The Convex CLI rewrites convex/_generated/* on every `convex dev` run and
+# writes LF, while core.autocrlf=true on Windows had them committed as CRLF —
+# so every push showed all five files as fully modified even though the content
+# was byte-identical. These files are tracked on purpose (Metro fails on EAS
+# without them), so pin them to LF on both sides and keep the churn out of
+# `git status`.
+convex/_generated/** text eol=lf

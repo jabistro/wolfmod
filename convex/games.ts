@@ -598,6 +598,20 @@ export const startGame = mutation({
       );
     }
 
+    // Mirror image on the village side: the Apprentice Seer only ever wakes by
+    // inheriting from a Seer, so a build without one leaves them a plain
+    // villager for the whole game (`promoteApprenticeSeerIfSeerGone` requires a
+    // Seer to have existed). Unlike the Spawn this is also enforced on the
+    // START button, per the pairing rule — this throw is the backstop.
+    if (
+      game.selectedRoles.includes('Apprentice Seer') &&
+      !game.selectedRoles.includes('Seer')
+    ) {
+      throw new Error(
+        'The Apprentice Seer needs a Seer to inherit from — add a Seer to the build.',
+      );
+    }
+
     // Build the final seat→role map. Dev pins (if any) land first; the
     // remaining roles are shuffled into the unpinned seats. With no pins
     // this collapses to the pure shuffle.
@@ -1380,6 +1394,21 @@ export const endGameView = query({
         }
       }
     }
+    // Apprentice Seer promotions: parallel to spawnConversionByPlayer. The
+    // row's nightNumber is the night they inherited AND took their first look
+    // (the promotion lands at night entry, after the counter has already been
+    // incremented), so no off-by-one adjustment like the Spawn's. Nothing fans
+    // out to this player the way wolf kills do to the pack, so unlike the wolf
+    // conversions this map needs no attribution guard — it only drives the
+    // subtitle.
+    const apprenticePromotionByPlayer = new Map<Id<'players'>, number>();
+    for (const a of actions) {
+      if (a.actionType === 'apprentice_promotion' && a.actorPlayerId) {
+        if (!apprenticePromotionByPlayer.has(a.actorPlayerId)) {
+          apprenticePromotionByPlayer.set(a.actorPlayerId, a.nightNumber);
+        }
+      }
+    }
     // Alpha Wolf conversions: keyed on the CONVERT TARGET (the new wolf), not
     // an actor (the row has no actorPlayerId). nightNumber is the conversion
     // night. Used to (a) render the wolf_kill row as CONVERTED not SAVED, and
@@ -1631,6 +1660,9 @@ export const endGameView = query({
       } else if (a.actionType === 'spawn_conversion') {
         fromRole = 'Spawn';
         toRole = 'Werewolf';
+      } else if (a.actionType === 'apprentice_promotion') {
+        fromRole = 'Apprentice Seer';
+        toRole = 'Seer';
       } else if (
         a.actionType === 'doppelganger_conversion_reveal' &&
         a.actorPlayerId
@@ -1977,6 +2009,8 @@ export const endGameView = query({
             sasquatchConversionByPlayer.get(p._id) ?? null,
           spawnConvertedAtNight:
             spawnConversionByPlayer.get(p._id) ?? null,
+          apprenticePromotedAtNight:
+            apprenticePromotionByPlayer.get(p._id) ?? null,
           doppelgangerConvertedAtNight:
             doppelgangerConversionByPlayer.get(p._id)?.nightNumber ?? null,
           doppelgangerConvertedToRole:

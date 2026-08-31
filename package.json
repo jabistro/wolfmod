@@ -7,8 +7,8 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "tunnel": "./tunnel.sh",
-    "emu:update": "./scripts/emu-update.sh"
+    "tunnel": "bash ./tunnel.sh",
+    "emu:update": "bash ./scripts/emu-update.sh"
   },
   "dependencies": {
     "@expo-google-fonts/baloo-2": "^0.4.2",

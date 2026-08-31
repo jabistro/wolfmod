@@ -63,7 +63,7 @@ export const ROLE_DESCRIPTIONS: Record<string, string> = {
   'Influencer': 'While alive, casts an extra vote for the lynch. After death, an extra vote against it.',
   'Infected': 'Village can\'t win unless this player is eliminated. If wolves take her, they skip their next kill.',
   'One-Eyed Seer': 'Each night, checks one player for wolf status. Once a wolf is found, locked on them until that wolf dies.',
-  'Apprentice Seer': 'Inherits the Seer\'s powers when the Seer dies — checks one player per night from then on.',
+  'Apprentice Seer': 'A plain villager until no Seer is left — then inherits the sight and checks one player per night.',
   'Magician': 'Each night, may wield a different special power.',
   'The Count': 'Night one, learns the wolf count to either side of him.',
   'Eye of the Seer': 'On death, blinds the Seer — every future check returns "villager".',

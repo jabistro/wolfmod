@@ -250,6 +250,11 @@ export default function LobbyScreen() {
     () => [...draftedRoleSet].some(isWolfTeam),
     [draftedRoleSet],
   );
+  // The Apprentice Seer only ever wakes by inheriting from a Seer, so without
+  // one in the build they're a plain villager all game. Unlike the Spawn this
+  // also gates START (the two are a required pair) — see `canStart`.
+  const draftNeedsSeer =
+    (draftCounts['Apprentice Seer'] ?? 0) > 0 && !draftedRoleSet.has('Seer');
   const draftBalance = useMemo(() => {
     let total = 0;
     for (const [role, count] of Object.entries(draftCounts)) {
@@ -329,7 +334,15 @@ export default function LobbyScreen() {
   // roles only (isWolfTeam) — Cursed/Sasquatch/Doppelganger start village-team.
   const wolfCount = game.selectedRoles.filter(isWolfTeam).length;
   const wolfParity = wolfCount * 2 >= game.playerCount;
-  const canStart = isHost && allSeated && rolesValid && !wolfParity;
+  // Apprentice Seer + Seer are a required pair: the Apprentice has no power of
+  // their own, only an inherited one. Checked against the committed build (not
+  // the picker draft) so it holds however the roles got there — dev pins, a
+  // resumed lobby, or the picker itself.
+  const apprenticeNeedsSeer =
+    game.selectedRoles.includes('Apprentice Seer') &&
+    !game.selectedRoles.includes('Seer');
+  const canStart =
+    isHost && allSeated && rolesValid && !wolfParity && !apprenticeNeedsSeer;
 
   function handleSeatTap(seatIndex: number) {
     if (!isHost) return;
@@ -530,6 +543,15 @@ export default function LobbyScreen() {
       showAlert(
         'The Spawn needs a wolf',
         "The Spawn is a dormant backup wolf — it only becomes a wolf once every other wolf is eliminated. With no wolves in the build it can never wake. Add at least one wolf, or remove the Spawn.",
+      );
+      return;
+    }
+    // The Apprentice Seer has no power of their own — only the Seer's, and only
+    // once no Seer is left. With no Seer in the build they never inherit.
+    if (draftNeedsSeer) {
+      showAlert(
+        'The Apprentice Seer needs a Seer',
+        "The Apprentice Seer is an understudy — they stay a plain villager until no Seer is left, then inherit the Seer's power. With no Seer in the build there's nothing to inherit. Add a Seer, or remove the Apprentice.",
       );
       return;
     }
@@ -1071,7 +1093,9 @@ export default function LobbyScreen() {
                         ? `Pick ${roleTarget} roles.`
                         : wolfParity
                           ? `Too many wolves — wolves must be less than half the table (max ${Math.ceil(game.playerCount / 2) - 1} for ${game.playerCount} players).`
-                          : ''}
+                          : apprenticeNeedsSeer
+                            ? 'The Apprentice Seer needs a Seer to inherit from — add one or remove the Apprentice.'
+                            : ''}
               </Text>
             )}
           </View>
@@ -1365,6 +1389,11 @@ export default function LobbyScreen() {
                           // Done is blocked in `saveRoles`.
                           const spawnNeedsWolf =
                             role === 'Spawn' && count > 0 && !draftHasWolf;
+                          // Same treatment for the Apprentice Seer: added
+                          // freely, warned while drafted Seer-less, blocked at
+                          // Done (and again on START).
+                          const apprenticeRowNeedsSeer =
+                            role === 'Apprentice Seer' && draftNeedsSeer;
                           // The Drunk raises the target by one, so it can be
                           // added even at the no-Drunk cap; every other role
                           // respects whether a Drunk is already in the draft.
@@ -1399,6 +1428,11 @@ export default function LobbyScreen() {
                                 {spawnNeedsWolf && (
                                   <Text className="text-wolf-red text-xs mt-0.5">
                                     Needs at least one wolf in the build
+                                  </Text>
+                                )}
+                                {apprenticeRowNeedsSeer && (
+                                  <Text className="text-wolf-red text-xs mt-0.5">
+                                    Needs a Seer in the build
                                   </Text>
                                 )}
                               </View>

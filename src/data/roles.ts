@@ -76,7 +76,7 @@ export const ROLES: Role[] = [
   { name: 'Influencer',              category: 'villagers', image: require('../../roles_ghibli_medium/unlocktoplay.jpg'),              thumb: require('../../roles_ghibli_thumbs/unlocktoplay.jpg') },
   { name: 'Infected',                category: 'villagers', image: require('../../roles_ghibli_medium/unlocktoplay.jpg'),                thumb: require('../../roles_ghibli_thumbs/unlocktoplay.jpg') },
   { name: 'One-Eyed Seer',           category: 'villagers', image: require('../../roles_ghibli_medium/unlocktoplay.jpg'),           thumb: require('../../roles_ghibli_thumbs/unlocktoplay.jpg') },
-  { name: 'Apprentice Seer',         category: 'villagers', image: require('../../roles_ghibli_medium/unlocktoplay.jpg'),         thumb: require('../../roles_ghibli_thumbs/unlocktoplay.jpg') },
+  { name: 'Apprentice Seer',         category: 'villagers', image: require('../../roles_ghibli_medium/apprentice_seer.jpg'),         thumb: require('../../roles_ghibli_thumbs/apprentice_seer.jpg') },
   { name: 'Magician',                category: 'villagers', image: require('../../roles_ghibli_medium/unlocktoplay.jpg'),                thumb: require('../../roles_ghibli_thumbs/unlocktoplay.jpg') },
   { name: 'The Count',               category: 'villagers', image: require('../../roles_ghibli_medium/unlocktoplay.jpg'),               thumb: require('../../roles_ghibli_thumbs/unlocktoplay.jpg') },
   { name: 'Eye of the Seer',         category: 'villagers', image: require('../../roles_ghibli_medium/unlocktoplay.jpg'),         thumb: require('../../roles_ghibli_thumbs/unlocktoplay.jpg') },

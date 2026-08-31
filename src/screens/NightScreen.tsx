@@ -103,6 +103,20 @@ export default function NightScreen() {
     return () => clearTimeout(timer);
   }, [spawnRevealNow]);
 
+  // Apprentice Seer promotion overlay: no Seer is left, so the understudy
+  // inherits the sight and is about to take their first look. Same 5 s one-shot
+  // as the Spawn awakening; the engine hands the seer step an extra
+  // REVEAL_WINDOW_MS on this night so the overlay doesn't eat the pick window,
+  // and clears `pendingApprenticeSeerReveal` when the step advances.
+  const apprenticeSeerRevealNow = view?.apprenticeSeerReveal === true;
+  const [apprenticeOverlayOpen, setApprenticeOverlayOpen] = useState(false);
+  useEffect(() => {
+    if (!apprenticeSeerRevealNow) return;
+    setApprenticeOverlayOpen(true);
+    const timer = setTimeout(() => setApprenticeOverlayOpen(false), 5000);
+    return () => clearTimeout(timer);
+  }, [apprenticeSeerRevealNow]);
+
   // Drunk sober-up overlay: the start of N3, the Drunk learns the hidden role
   // they were all along. Same 5 s one-shot as the Sasquatch flip; the server
   // clears the pending flag at morning so it won't replay.
@@ -163,6 +177,7 @@ export default function NightScreen() {
     wolfState,
     sasquatchReveal,
     spawnReveal,
+    apprenticeSeerReveal,
     drunkReveal,
     seerHistory,
     piState,
@@ -527,6 +542,10 @@ export default function NightScreen() {
 
       <SpawnRevealOverlay
         visible={spawnOverlayOpen && spawnReveal === true}
+      />
+
+      <ApprenticeSeerRevealOverlay
+        visible={apprenticeOverlayOpen && apprenticeSeerReveal === true}
       />
 
       <DrunkRevealOverlay
@@ -1027,6 +1046,40 @@ function SpawnRevealOverlay({ visible }: { visible: boolean }) {
               You hunt alone from here. Choose a victim.
             </Text>
           </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+// ───── Apprentice Seer promotion overlay ───────────────────────────────────
+//
+// Rendered on the Apprentice's phone at the start of the seer step, the first
+// night with no Seer left in play. Deliberately says only that the sight has
+// passed — never WHICH player was the Seer, and never whether they died or were
+// turned. It's a village inheritance, so it reads in gold rather than the
+// Spawn/Sasquatch red, and auto-dismisses on the 5 s window (reveal-no-ack
+// rule) straight into their first check.
+
+function ApprenticeSeerRevealOverlay({ visible }: { visible: boolean }) {
+  return (
+    <Modal visible={visible} transparent animationType="fade">
+      <View className="flex-1 bg-wolf-bg items-center justify-center px-6">
+        <Text className="text-wolf-muted text-xs font-bold tracking-widest text-center mb-6">
+          THE SIGHT FINDS A NEW HOME
+        </Text>
+        <View
+          className="bg-wolf-card rounded-2xl px-6 py-6"
+          style={{ maxWidth: 360 }}
+        >
+          <Text className="text-wolf-text text-base leading-6 text-center">
+            {'No one is left to read the village. Your apprenticeship ends — you are the '}
+            <Text className="text-wolf-accent font-extrabold">SEER</Text>
+            {' now.'}
+          </Text>
+          <Text className="text-wolf-text text-xs text-center mt-5">
+            Choose someone. Learn what they are.
+          </Text>
         </View>
       </View>
     </Modal>

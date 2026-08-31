@@ -406,7 +406,8 @@ function renderEntryBody(entry: HistoryEntry): React.ReactNode {
     case 'doppelganger_conversion_reveal':
     case 'cursed_conversion':
     case 'sasquatch_conversion':
-    case 'spawn_conversion': {
+    case 'spawn_conversion':
+    case 'apprentice_promotion': {
       const from = entry.fromRole?.toUpperCase() ?? '';
       const to = entry.toRole?.toUpperCase() ?? '';
       const arc = from && to ? ` — ${from} → ${to}` : '';
@@ -595,6 +596,13 @@ export default function EndGameScreen() {
               p.originalRole === 'Spawn' &&
               p.role !== 'Spawn' &&
               p.spawnConvertedAtNight != null;
+            // Apprentice Seer inherited the sight once no Seer was left — the
+            // village-side mirror of the Spawn's arc, so it gets the same
+            // night-less subtitle (the CONVERSION log row carries the night).
+            const apprenticePromoted =
+              p.originalRole === 'Apprentice Seer' &&
+              p.role !== 'Apprentice Seer' &&
+              p.apprenticePromotedAtNight != null;
             // Alpha Wolf conversion: any villager-side role turned into a
             // Werewolf by the pack. Unlike Cursed/Sasquatch the origin role
             // varies (Seer, Villager, …), so show it explicitly — otherwise a
@@ -641,6 +649,11 @@ export default function EndGameScreen() {
                     {spawnAwakened && (
                       <Text className="text-wolf-muted text-xs italic uppercase">
                         Spawn → Werewolf
+                      </Text>
+                    )}
+                    {apprenticePromoted && (
+                      <Text className="text-wolf-muted text-xs italic uppercase">
+                        Apprentice Seer → Seer
                       </Text>
                     )}
                     {alphaConverted && (
