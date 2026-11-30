@@ -3,16 +3,16 @@ import {
   View,
   Text,
   TouchableOpacity,
-  SafeAreaView,
   Modal,
   ScrollView,
   Pressable,
   Dimensions,
   StyleSheet,
   type ScrollViewInstance,
+  Platform,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import { useMutation, useQuery } from 'convex/react';
@@ -681,7 +681,8 @@ export default function LobbyScreen() {
           backgroundColor: 'rgba(15, 15, 20, 0.32)',
         }}
       />
-      <SafeAreaView className="flex-1">
+      {/* iOS-only insets (edges=[] on Android) — matches the old RN SafeAreaView; header pt-10 + insets.bottom padding handle the rest. */}
+      <SafeAreaView edges={Platform.OS === 'ios' ? undefined : []} className="flex-1">
       {/* Header */}
       <View className="flex-row items-center px-4 pt-10 pb-3">
         <TouchableOpacity onPress={handleLeave} className="w-16">

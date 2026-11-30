@@ -3,13 +3,12 @@ import {
   View,
   Text,
   TouchableOpacity,
-  SafeAreaView,
   ActivityIndicator,
   Animated,
   StyleSheet,
 } from 'react-native';
 import { Image } from 'expo-image';
-import { SafeAreaView as SafeAreaViewCtx, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../contexts/ThemeContext';
 import { getTableArt } from '../data/tableArt';
 import { SCENE_TEXT_SHADOW, HUD_CHROME } from '../theme/hud';
@@ -319,7 +318,7 @@ function MorningBackdrop({ children }: { children: React.ReactNode }) {
           backgroundColor: 'rgba(15, 15, 20, 0.28)',
         }}
       />
-      <SafeAreaViewCtx style={{ flex: 1 }}>{children}</SafeAreaViewCtx>
+      <SafeAreaView style={{ flex: 1 }}>{children}</SafeAreaView>
     </View>
   );
 }
