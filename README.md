@@ -12,19 +12,19 @@ WolfMod is a mobile app, but you can try the public demo without an app store ac
 
 ### Android — install the APK (the easy way)
 
-This is the recommended way in — no app store, no account, no build tools. [Download the APK](https://expo.dev/artifacts/eas/ZbT0LbtMN0OYWi4GnDw4MfEksnx-vONAz4XciOeKagg.apk) on your Android phone and open the file to install. You may need to allow installs from your browser the first time. Short on players? Fill the empty seats with bots.
+This is the recommended way in — no app store, no account, no build tools. [Download the APK](https://expo.dev/artifacts/eas/4pGGcHbJUMBH2RP8eMP61jvadU-dqk9ZaODzPOPwMno.apk) on your Android phone and open the file to install. You may need to allow installs from your browser the first time. Short on players? Fill the empty seats with bots.
 
-<a href="https://expo.dev/artifacts/eas/ZbT0LbtMN0OYWi4GnDw4MfEksnx-vONAz4XciOeKagg.apk"><img src="assets/images/apk-download-qr.png" alt="APK download QR" width="180"></a>
+<a href="https://expo.dev/artifacts/eas/4pGGcHbJUMBH2RP8eMP61jvadU-dqk9ZaODzPOPwMno.apk"><img src="assets/images/apk-download-qr.png" alt="APK download QR" width="180"></a>
 
 **iPhone:** there's no public iOS download yet — iOS goes out through TestFlight, so ask for an invite.
 
 ### Already running a WolfMod build?
 
-If you have a WolfMod development or preview build installed, scan this to pull the latest public demo over the air (an EAS Update at runtime 3.6.0 — it loads in a WolfMod build, not stock Expo Go):
+If you have a WolfMod development or preview build installed, scan this to pull the latest public demo over the air (an EAS Update at runtime 4.0.0 — it loads in a WolfMod build, not stock Expo Go):
 
-<a href="https://expo.dev/preview/update?message=Public+demo&updateRuntimeVersion=3.6.0&createdAt=2026-07-09T21%3A57%3A55.932Z&slug=wolfmod&projectId=cb9e5e86-7395-4618-b62a-a148b6bf3d83&group=910e8acd-09db-4755-abb1-2433bfa0f54b"><img src="assets/images/expo-go-qr.png" alt="Preview update QR" width="180"></a>
+<a href="https://expo.dev/preview/update?message=Public+demo&updateRuntimeVersion=4.0.0&createdAt=2026-11-30T21%3A52%3A03.345Z&slug=wolfmod&projectId=cb9e5e86-7395-4618-b62a-a148b6bf3d83&group=b50a7bf2-99c0-46c0-9dc8-fbeb68015c57"><img src="assets/images/expo-go-qr.png" alt="Preview update QR" width="180"></a>
 
-Or open the [preview link](https://expo.dev/preview/update?message=Public+demo&updateRuntimeVersion=3.6.0&createdAt=2026-07-09T21%3A57%3A55.932Z&slug=wolfmod&projectId=cb9e5e86-7395-4618-b62a-a148b6bf3d83&group=910e8acd-09db-4755-abb1-2433bfa0f54b) directly on your phone.
+Or open the [preview link](https://expo.dev/preview/update?message=Public+demo&updateRuntimeVersion=4.0.0&createdAt=2026-11-30T21%3A52%3A03.345Z&slug=wolfmod&projectId=cb9e5e86-7395-4618-b62a-a148b6bf3d83&group=b50a7bf2-99c0-46c0-9dc8-fbeb68015c57) directly on your phone.
 
 The demo runs on a shared Convex backend, so it may be slow or rate-limited under load.
 
