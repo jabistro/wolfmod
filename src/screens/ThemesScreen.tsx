@@ -32,7 +32,7 @@ export default function ThemesScreen() {
           over the low-contrast lobby art. */}
       <View
         style={{
-          ...StyleSheet.absoluteFillObject,
+          ...StyleSheet.absoluteFill,
           backgroundColor: 'rgba(15, 15, 20, 0.32)',
         }}
       />

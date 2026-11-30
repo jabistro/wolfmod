@@ -5,6 +5,7 @@
 # by ngrok on the free tier). Friends scan the QR / open the printed URL.
 #
 # Usage:  ./tunnel.sh          (or: npm run tunnel)
+#         npm run tunnel -- -c (extra args pass through to `expo start`; -c clears Metro cache)
 # Stop:   Ctrl+C               (also tears down the tunnel)
 
 set -euo pipefail
@@ -55,4 +56,4 @@ echo ""
 # cleanup trap above and orphan cloudflared on Ctrl+C (that's what piled up
 # ~48 zombie tunnels). Running it as a normal child keeps the trap alive so
 # the tunnel is torn down when Expo exits.
-EXPO_PACKAGER_PROXY_URL="$TUNNEL_URL" npx expo start
+EXPO_PACKAGER_PROXY_URL="$TUNNEL_URL" npx expo start "$@"

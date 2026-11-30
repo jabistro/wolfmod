@@ -69,7 +69,7 @@ export default function HomeScreen() {
           footer off the art. */}
       <View
         style={{
-          ...StyleSheet.absoluteFillObject,
+          ...StyleSheet.absoluteFill,
           backgroundColor: 'rgba(15, 15, 20, 0.28)',
         }}
       />

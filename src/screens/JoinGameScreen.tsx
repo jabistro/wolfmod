@@ -102,7 +102,7 @@ export default function JoinGameScreen() {
       {/* Light scrim — keeps the scene vivid while lifting the form off the art. */}
       <View
         style={{
-          ...StyleSheet.absoluteFillObject,
+          ...StyleSheet.absoluteFill,
           backgroundColor: 'rgba(15, 15, 20, 0.32)',
         }}
       />

@@ -12,6 +12,7 @@ import {
   StyleSheet,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  type ScrollViewInstance,
 } from 'react-native';
 import { ROLES, CATEGORIES, roleSortKey, type Role } from '../data/roles';
 import { getDisplayArt } from '../data/themeArt';
@@ -44,7 +45,7 @@ export default function RolesBrowser({ sortMode }: Props) {
   const [modalIndex, setModalIndex] = useState(0);
   const modalFlatListRef = useRef<FlatList<Role>>(null);
   const [renderedPages, setRenderedPages] = useState(() => new Set([0]));
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const isProgrammaticScroll = useRef(false);
 
   const sortedRoles = useMemo(

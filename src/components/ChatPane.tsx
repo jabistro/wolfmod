@@ -7,6 +7,7 @@ import {
   FlatList,
   Keyboard,
   Platform,
+  type ListViewToken,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMutation, usePaginatedQuery, useQuery } from 'convex/react';
@@ -579,7 +580,7 @@ export default function ChatPane({
   } | null>(null);
   const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 50 }).current;
   const onViewableItemsChanged = useRef(
-    (info: { viewableItems: Array<{ item: any; index: number | null }> }) => {
+    (info: { viewableItems: ListViewToken[] }) => {
       let minIdx = Number.POSITIVE_INFINITY;
       for (const vi of info.viewableItems) {
         if (typeof vi.index === 'number' && vi.index < minIdx) minIdx = vi.index;

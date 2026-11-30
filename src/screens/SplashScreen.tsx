@@ -61,7 +61,7 @@ export default function SplashScreen({ onDone }: Props) {
 
 const styles = StyleSheet.create({
   container: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: '#0F0F14',
     alignItems: 'center',
     justifyContent: 'center',

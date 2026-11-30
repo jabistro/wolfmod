@@ -338,7 +338,7 @@ export function SeatingCircle({
           <View
             pointerEvents="none"
             style={{
-              ...StyleSheet.absoluteFillObject,
+              ...StyleSheet.absoluteFill,
               backgroundColor: 'rgba(15, 15, 20, 0.55)',
             }}
           />
@@ -347,7 +347,7 @@ export function SeatingCircle({
           <View
             pointerEvents="none"
             style={{
-              ...StyleSheet.absoluteFillObject,
+              ...StyleSheet.absoluteFill,
               backgroundColor: staticVeil,
             }}
           />
@@ -356,7 +356,7 @@ export function SeatingCircle({
           <Animated.View
             pointerEvents="none"
             style={{
-              ...StyleSheet.absoluteFillObject,
+              ...StyleSheet.absoluteFill,
               backgroundColor: pendingVeilColor,
             }}
           />

@@ -11,6 +11,7 @@ import {
   Modal,
   Pressable,
   StyleSheet,
+  type ScrollViewInstance,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -589,7 +590,7 @@ function NightLogView({
     kind: 'action' | 'system';
   }>;
 }) {
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   useEffect(() => {
     // Land on the newest entry whenever the log grows. Latest action is the
     // one a returning spectator cares about most.
@@ -1025,7 +1026,7 @@ function SpawnRevealOverlay({ visible }: { visible: boolean }) {
             reads over the scene once we settle on the night backdrop. */}
         <View
           style={{
-            ...StyleSheet.absoluteFillObject,
+            ...StyleSheet.absoluteFill,
             backgroundColor: 'rgba(8, 10, 20, 0.34)',
           }}
         />

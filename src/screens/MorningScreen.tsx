@@ -315,7 +315,7 @@ function MorningBackdrop({ children }: { children: React.ReactNode }) {
           without dulling the scene. */}
       <View
         style={{
-          ...StyleSheet.absoluteFillObject,
+          ...StyleSheet.absoluteFill,
           backgroundColor: 'rgba(15, 15, 20, 0.28)',
         }}
       />

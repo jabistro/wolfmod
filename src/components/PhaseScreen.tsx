@@ -35,7 +35,7 @@ export function PhaseScreen({
           taking just enough edge off for the seat rings to read. */}
       <View
         style={{
-          ...StyleSheet.absoluteFillObject,
+          ...StyleSheet.absoluteFill,
           backgroundColor:
             phase === 'night' ? 'rgba(8, 10, 20, 0.34)' : 'rgba(15, 15, 20, 0.26)',
         }}

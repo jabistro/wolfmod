@@ -48,7 +48,7 @@ export default function SettingsScreen() {
       />
       <View
         style={{
-          ...StyleSheet.absoluteFillObject,
+          ...StyleSheet.absoluteFill,
           backgroundColor: 'rgba(15, 15, 20, 0.32)',
         }}
       />

@@ -9,6 +9,7 @@ import {
   Pressable,
   Dimensions,
   StyleSheet,
+  type ScrollViewInstance,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -189,7 +190,7 @@ export default function LobbyScreen() {
   const [devPickerSeat, setDevPickerSeat] = useState<number | null>(null);
   const [draftCounts, setDraftCounts] = useState<Record<string, number>>({});
   const [roleFilter, setRoleFilter] = useState<RoleCategory>('villagers');
-  const rolesPagerRef = useRef<ScrollView | null>(null);
+  const rolesPagerRef = useRef<ScrollViewInstance | null>(null);
   const [rolesPagerWidth, setRolesPagerWidth] = useState(SCREEN_WIDTH);
 
   // Phase-driven nav. In the normal flow Lobby only ever transitions to
@@ -676,7 +677,7 @@ export default function LobbyScreen() {
           gentle darken is enough to keep the non-paneled header text legible. */}
       <View
         style={{
-          ...StyleSheet.absoluteFillObject,
+          ...StyleSheet.absoluteFill,
           backgroundColor: 'rgba(15, 15, 20, 0.32)',
         }}
       />

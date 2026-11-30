@@ -12,7 +12,7 @@ import {
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { StackNavigationProp } from '@react-navigation/stack';
 import * as ScreenOrientation from 'expo-screen-orientation';
-import { Audio } from 'expo-av';
+import { useAudioPlayer, type AudioPlayer } from 'expo-audio';
 import type { RootStackParamList } from '../navigation/types';
 
 type Phase = 'day' | 'night' | 'trial';
@@ -48,38 +48,19 @@ export default function ClockScreen() {
   }, []);
 
   // Sounds
-  const bellRef = useRef<Audio.Sound | null>(null);
-  const gavelRef = useRef<Audio.Sound | null>(null);
+  // useAudioPlayer loads on mount and releases on unmount automatically.
+  const bell = useAudioPlayer(require('../../assets/sounds/church_bell.mp3'));
+  const gavel = useAudioPlayer(require('../../assets/sounds/gavel.mp3'));
 
-  useEffect(() => {
-    let bell: Audio.Sound;
-    let gavel: Audio.Sound;
-    (async () => {
-      try {
-        ({ sound: bell } = await Audio.Sound.createAsync(
-          require('../../assets/sounds/church_bell.mp3')
-        ));
-        bellRef.current = bell;
-      } catch (_) {}
-      try {
-        ({ sound: gavel } = await Audio.Sound.createAsync(
-          require('../../assets/sounds/gavel.mp3')
-        ));
-        gavelRef.current = gavel;
-      } catch (_) {}
-    })();
-    return () => {
-      bellRef.current?.unloadAsync();
-      gavelRef.current?.unloadAsync();
-    };
-  }, []);
-
-  async function playBell() {
-    try { await bellRef.current?.replayAsync(); } catch (_) {}
+  // expo-audio players don't auto-rewind — seek to 0 so repeat plays restart.
+  async function replay(player: AudioPlayer) {
+    try {
+      await player.seekTo(0);
+      player.play();
+    } catch (_) {}
   }
-  async function playGavel() {
-    try { await gavelRef.current?.replayAsync(); } catch (_) {}
-  }
+  const playBell = () => replay(bell);
+  const playGavel = () => replay(gavel);
 
   // Cycle state
   const [dayNumber, setDayNumber] = useState(1);
